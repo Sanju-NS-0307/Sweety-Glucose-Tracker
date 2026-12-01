@@ -1,26 +1,19 @@
 import 'dotenv/config';
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
-import { pool } from './db.js';
-import readings from './routes/readings.js';
-import { handleError, notFound } from './middleware/errors.js';
+import { createApp } from './app.js';
+import { pool, store } from './db.js';
 
-const app = express();
 const port = Number(process.env.PORT) || 4000;
+const frontendOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const jwtSecret = process.env.JWT_SECRET;
+const timeZone = process.env.APP_TIME_ZONE || 'UTC';
+const secureCookies = process.env.NODE_ENV === 'production';
 
-app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
-app.use(express.json({ limit: '20kb' }));
-app.get('/api/health', async (_request, response, next) => {
-  try {
-    await pool.query('SELECT 1');
-    response.json({ status: 'ok', database: 'connected' });
-  } catch (error) { next(error); }
-});
-app.use('/api/readings', readings);
-app.use(notFound);
-app.use(handleError);
+const app = createApp({ store, jwtSecret, frontendOrigin, timeZone, secureCookies });
+const server = app.listen(port, () => console.log(`Sweety API listening on http://localhost:${port}`));
 
-app.listen(port, () => console.log(`Sweety API listening on http://localhost:${port}`));
-
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  }));
+}

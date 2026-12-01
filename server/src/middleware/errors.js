@@ -3,7 +3,7 @@ export function notFound(_request, response) {
 }
 
 export function handleError(error, _request, response, _next) {
-  console.error(error);
+  if (!error.status || error.status >= 500) console.error(error);
   response.status(error.status || 500).json({
     error: error.status ? error.message : 'Something went wrong. Please try again.',
   });
