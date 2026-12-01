@@ -43,7 +43,7 @@ npm test
 npm run build
 ```
 
-Backend HTTP tests use an isolated in-memory data store to exercise route behavior, authentication, ownership, validation, concurrency semantics, and reports without needing a database. A schema-source test checks that the SQL migration declares the constraints and trigger. The SQL migrations and live PostgreSQL behavior still need to be applied and exercised against a real PostgreSQL server before submission; these tests do not claim to replace database integration tests.
+Backend tests include API/domain checks with an isolated in-memory store and a PostgreSQL integration suite using PGlite, an embedded PostgreSQL 19 engine. The integration suite starts a temporary PostgreSQL wire-protocol server, runs the real migration runner, and exercises the `pg` repository, seed logic, database constraints, ownership filters, concurrent requests, and reports against the running database. This verifies PostgreSQL behavior without Docker or a separately installed server. PGlite serializes work through an embedded engine; it is not a substitute for deployment testing against the actual PostgreSQL service/version you will use.
 
 ## API
 
@@ -79,6 +79,7 @@ server/src/store.js                PostgreSQL persistence and locked mutations
 server/src/routes/                 Account, reading, and report endpoints
 server/db/migrations/              Versioned PostgreSQL schema
 server/src/seed.js                 Synthetic development seed command
+server/src/seed-data.js            Idempotent seed account and readings logic
 server/test/                       Backend API tests and memory store
 REQUIREMENTS_AUDIT.md              Requirement-by-requirement audit
 ```

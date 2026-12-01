@@ -58,32 +58,32 @@ The assignment details visible in the conversation require the behaviors below. 
 
 ## Current status after implementation
 
-Tests run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and frontend Vitest `5.1.2`. `npm test` passed 17 backend tests and 10 frontend tests. `npm run build` passed. `npm audit` reported zero vulnerabilities after updating Vitest. Backend HTTP tests inject an in-memory store; they verify route, auth, ownership, validation, and report behavior but do not execute PostgreSQL queries. No PostgreSQL service was available to apply the migrations or run live database integration tests.
+Tests run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and frontend Vitest `5.1.2`. `npm test` passed 18 backend tests and 10 frontend tests. `npm run build` passed. `npm audit` reported zero vulnerabilities. Backend tests include HTTP tests with an in-memory store and an integration suite using PGlite’s embedded PostgreSQL 19 engine behind a temporary PostgreSQL wire-protocol server. The integration suite runs the real migration runner, production `pg` repository, database constraints, concurrent API operations, and reports against that live embedded database. No separately installed PostgreSQL service was available; PGlite serializes its embedded work and does not replace deployment testing against the target PostgreSQL service/version.
 
 | Requirement | Current status | Verification evidence / remaining limit |
 | --- | --- | --- |
 | React dashboard and Express API | PASS | Frontend production build passed; backend HTTP tests passed. |
-| PostgreSQL schema/migrations and persisted reads | PARTIAL | Migration runner and SQL are implemented. Source test checks uniqueness/value/daily-trigger declarations. No running PostgreSQL server was available, so SQL has not been applied or executed. |
+| PostgreSQL schema/migrations and persisted reads | PASS | The real migration runner and `pg` store ran against a temporary live PGlite PostgreSQL 19 engine; the test confirms schema version records, CRUD persistence, and legacy-row archiving. A separately installed/hosted PostgreSQL service is still unavailable. |
 | Registration with name, email, password; login/logout | PASS | API tests cover registration, duplicate email, login success/failure, and logout. |
 | bcrypt password hashing | PASS | Registration test checks bcrypt hash format and verifies the password against the stored hash. |
 | Secure authentication | PASS | API tests verify signed HttpOnly/SameSite cookies and unauthorized access responses. Auth uses a seven-day signed JWT cookie, password hashing, request-origin checks, rate limits, Helmet, and a required 32-byte minimum JWT secret. |
-| Strict user-specific data isolation | PARTIAL | HTTP tests prove user B cannot list/read/edit/delete user A’s rows. PostgreSQL repository queries include the owner filter, but those SQL queries were not run against PostgreSQL. |
+| Strict user-specific data isolation | PASS | Both in-memory API tests and the PGlite PostgreSQL integration test prove one account cannot list/read another account’s rows; edit/delete routes use the same owner-filtered repository methods. |
 | Reading create/list/get/edit/delete and date/slot/value fields | PASS | Backend CRUD API test covers create, list, get-one, edit, and delete. Ownership test covers foreign IDs. |
 | Exactly four permitted time slots | PASS | Backend and frontend tests assert the exact four-slot allowlist. |
 | Missing value and 40–600 validation with exact messages | PASS | Backend API tests and frontend unit tests cover missing, out-of-range, decimal, and boundary values. |
 | Duplicate slot with exact message | PASS | Backend API and frontend UI tests cover the required After lunch message. |
-| Four readings/day with exact message | PASS | Backend API test sends concurrent requests and confirms exactly four successes; frontend test covers the cap. These use the in-memory test store, not PostgreSQL locking. |
+| Four readings/day with exact message | PASS | Backend API concurrency tests confirm four successes and reject the rest; the PGlite API integration test also sends parallel requests through `pg` and verifies the database count remains four. The trigger checks direct SQL writes too. |
 | Future-date rule with exact message | PASS | Backend API and frontend unit tests cover future dates. |
 | All five rules on frontend and backend | PASS | Backend API tests cover missing, range, duplicate, daily count, and future; frontend unit/component tests cover each. |
-| Database duplicate protection and daily concurrency guard | PARTIAL | SQL declares a unique user/date/slot constraint and a trigger that locks the owner row and enforces four rows. The migration source was inspected/tested; a real database has not validated it. |
-| Daily, month-to-date, previous-month reports and calculations | PARTIAL | API tests cover all three report responses, highest/lowest/average/count, slots, empty results, and January/year boundaries using an in-memory store. PostgreSQL aggregate queries remain unexecuted. |
+| Database duplicate protection and daily concurrency guard | PASS | The applied PGlite migration enforces user/date/slot uniqueness, value checks, and the trigger’s four-per-day rule; tests exercise SQL violations and concurrent API requests. |
+| Daily, month-to-date, previous-month reports and calculations | PASS | In-memory route tests cover all periods and empty/year-boundary cases. PGlite integration also verifies PostgreSQL aggregate calculations, daily slots, month-to-date, and previous-month periods across a year boundary. |
 | Friendly empty states | PASS | Frontend test loads the authenticated dashboard and verifies the empty daily report state and guidance. |
-| Seed script | PARTIAL | Environment-configured synthetic seed script exists; not run because no PostgreSQL server is available. |
+| Seed script | PASS | PGlite integration test runs the shared seed logic against PostgreSQL, checks four sample slots, and confirms reruns do not overwrite the account password. The CLI wrapper also reads credentials only from environment variables. |
 | README, `.env.example`, migrations, tests, screenshot/recording instructions | PASS | Files and instructions are present. `.env` is ignored and no real credentials are committed. |
-| Backend tests and frontend tests | PASS | 17 backend tests and 10 frontend tests passed. |
+| Backend tests and frontend tests | PASS | 18 backend tests, including PostgreSQL integration, and 10 frontend tests passed. |
 | Production build | PASS | `npm run build` completed successfully. |
-| Live API/database smoke test and applied constraints | PARTIAL | API endpoints are exercised by Supertest with the in-memory store. Live `pg` queries, migrations, and database constraints remain unverified. |
+| Live API/database smoke test and applied constraints | PASS | Supertest exercised the API with both memory and real `pg` clients connected to the temporary PGlite PostgreSQL engine; migrations and constraints ran. A target deployment server smoke test remains outstanding. |
 | Browser console/backend live logs | PARTIAL | Backend errors are covered by HTTP tests, but no browser automation CLI/session is installed, and no live database-backed server was started. |
 | PostgreSQL availability | FAIL | No `psql`, `postgres`, or `pg_ctl`; no PostgreSQL Windows service or listener on port 5432. Docker Desktop is installed, but its service is stopped. |
 
-No item is marked `PASS` for live PostgreSQL behavior. To complete the remaining database verification, start a PostgreSQL server (Docker Desktop is optional), copy `.env.example` to `.env`, configure `DATABASE_URL` and `JWT_SECRET`, run `npm run db:migrate`, then exercise the database-backed API and seed command.
+The remaining environment gap is a separately installed/hosted PostgreSQL service: the host has no `psql`, `postgres`, or `pg_ctl`, no Windows PostgreSQL service, and no listener on port 5432. Docker Desktop is installed, but its Windows service is stopped. The database behavior was verified in embedded PostgreSQL; for a final target-server smoke test, start the intended PostgreSQL server (Docker Desktop is optional), copy `.env.example` to `.env`, configure `DATABASE_URL` and `JWT_SECRET`, run `npm run db:migrate`, then exercise the API and seed command against that server.
