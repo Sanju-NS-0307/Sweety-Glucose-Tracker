@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import { pool, store } from './db.js';
 import { seedData } from './seed-data.js';
 

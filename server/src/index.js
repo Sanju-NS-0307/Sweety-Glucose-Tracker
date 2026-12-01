@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.js';
 import { createApp } from './app.js';
 import { pool, store } from './db.js';
 

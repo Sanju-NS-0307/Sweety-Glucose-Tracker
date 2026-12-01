@@ -1,3 +1,4 @@
+import './env.js';
 import pg from 'pg';
 import { PostgresStore } from './store.js';
 
