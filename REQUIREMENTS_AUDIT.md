@@ -1,7 +1,7 @@
 # Sweety assignment requirements audit
 
 **Project:** `Sweety – Blood Glucose Tracker (MERN + PostgreSQL)`  
-**Audit point:** Before the corrective implementation  
+**Audit point:** Final verification on 2026-12-01
 **Repository:** `dd0cde0` (`feat: build Sweety glucose tracker starter`), clean working tree
 
 The assignment details visible in the conversation require the behaviors below. The four slot names and report views are also reflected in the titled public assignment summary: [Morning fasting, After breakfast, After lunch, After dinner; daily, month-to-date, and previous-month reports](https://devpost.com/software/sweety-blood-glucose-tracker). This audit records the starter state; no PostgreSQL server was available at audit time, and no tests or build had been run.
@@ -58,12 +58,13 @@ The assignment details visible in the conversation require the behaviors below. 
 
 ## Current status after implementation
 
-Tests run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and frontend Vitest `5.1.2`. `npm test` passed 18 backend tests and 10 frontend tests. `npm run build` passed. `npm audit` reported zero vulnerabilities. Backend tests include HTTP tests with an in-memory store and an integration suite using PGlite’s embedded PostgreSQL 19 engine behind a temporary PostgreSQL wire-protocol server. The integration suite runs the real migration runner, production `pg` repository, database constraints, concurrent API operations, and reports against that live embedded database. No separately installed PostgreSQL service was available; PGlite serializes its embedded work and does not replace deployment testing against the target PostgreSQL service/version.
+The historical inventory and requirement table above record the starter commit and are retained as baseline history. Current statuses below reflect verification against the available assignment requirements and implementation. Tests run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and frontend Vitest `5.1.2`. The integration dependency is `@electric-sql/pglite` `0.6.1`; it runs actual PostgreSQL `19.0` compiled to WebAssembly, not a SQL emulator, behind a temporary PostgreSQL wire-protocol server. It runs the real migration runner and production `pg` repository. PGlite serializes embedded work and is not equivalent to testing a separately installed target server. No standard PostgreSQL instance was available, so standard-server compatibility remains unverified.
 
 | Requirement | Current status | Verification evidence / remaining limit |
 | --- | --- | --- |
 | React dashboard and Express API | PASS | Frontend production build passed; backend HTTP tests passed. |
 | PostgreSQL schema/migrations and persisted reads | PASS | The real migration runner and `pg` store ran against a temporary live PGlite PostgreSQL 19 engine; the test confirms schema version records, CRUD persistence, and legacy-row archiving. A separately installed/hosted PostgreSQL service is still unavailable. |
+| Standard PostgreSQL 14+ server compatibility | PARTIAL | Application uses the standard `pg` driver and migrations use PostgreSQL SQL/PLpgSQL features; relevant syntax is supported in PostgreSQL 14 documentation, but no PostgreSQL 14–17 server was available for migration and API smoke tests. PGlite 19 passing alone does not prove compatibility with those server releases. |
 | Registration with name, email, password; login/logout | PASS | API tests cover registration, duplicate email, login success/failure, and logout. |
 | bcrypt password hashing | PASS | Registration test checks bcrypt hash format and verifies the password against the stored hash. |
 | Secure authentication | PASS | API tests verify signed HttpOnly/SameSite cookies and unauthorized access responses. Auth uses a seven-day signed JWT cookie, password hashing, request-origin checks, rate limits, Helmet, and a required 32-byte minimum JWT secret. |
@@ -79,11 +80,13 @@ Tests run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and fro
 | Daily, month-to-date, previous-month reports and calculations | PASS | In-memory route tests cover all periods and empty/year-boundary cases. PGlite integration also verifies PostgreSQL aggregate calculations, daily slots, month-to-date, and previous-month periods across a year boundary. |
 | Friendly empty states | PASS | Frontend test loads the authenticated dashboard and verifies the empty daily report state and guidance. |
 | Seed script | PASS | PGlite integration test runs the shared seed logic against PostgreSQL, checks four sample slots, and confirms reruns do not overwrite the account password. The CLI wrapper also reads credentials only from environment variables. |
-| README, `.env.example`, migrations, tests, screenshot/recording instructions | PASS | Files and instructions are present. `.env` is ignored and no real credentials are committed. |
+| README, `.env.example`, migrations, tests, screenshot checklist | PASS | Windows PowerShell install/run/test/build and seed commands, public local-only demo credentials, Docker optional setup, and real screenshot checklist are documented. `.env` is ignored and no secrets are tracked. |
+| Docker Compose and environment template | PASS | `docker compose --env-file .env.example config --quiet` succeeded. It defines optional PostgreSQL 17 Alpine; the template values are placeholders and `.env` is not tracked. Docker engine itself is stopped. |
 | Backend tests and frontend tests | PASS | 18 backend tests, including PostgreSQL integration, and 10 frontend tests passed. |
 | Production build | PASS | `npm run build` completed successfully. |
+| Dependency vulnerability audit | PARTIAL | A previous audit result reported zero vulnerabilities; the current `npm.cmd audit` could not reach the npm advisory endpoint in this environment, so that result could not be freshly verified. |
 | Live API/database smoke test and applied constraints | PASS | Supertest exercised the API with both memory and real `pg` clients connected to the temporary PGlite PostgreSQL engine; migrations and constraints ran. A target deployment server smoke test remains outstanding. |
-| Browser console/backend live logs | PARTIAL | Backend errors are covered by HTTP tests, but no browser automation CLI/session is installed, and no live database-backed server was started. |
+| Real browser flow, console, and live backend logs | PARTIAL | No browser automation CLI or discoverable Chrome/Edge executable is available. The component tests use jsdom and are not browser verification. No real browser screenshots or console capture were produced. |
 | PostgreSQL availability | FAIL | No `psql`, `postgres`, or `pg_ctl`; no PostgreSQL Windows service or listener on port 5432. Docker Desktop is installed, but its service is stopped. |
 
-The remaining environment gap is a separately installed/hosted PostgreSQL service: the host has no `psql`, `postgres`, or `pg_ctl`, no Windows PostgreSQL service, and no listener on port 5432. Docker Desktop is installed, but its Windows service is stopped. The database behavior was verified in embedded PostgreSQL; for a final target-server smoke test, start the intended PostgreSQL server (Docker Desktop is optional), copy `.env.example` to `.env`, configure `DATABASE_URL` and `JWT_SECRET`, run `npm run db:migrate`, then exercise the API and seed command against that server.
+The remaining environment gap is a separately installed/hosted PostgreSQL service: the host has no `psql`, `postgres`, or `pg_ctl`, no PostgreSQL Windows service, and no listener on port 5432. Docker Desktop and its CLI are present, but the Docker service/engine is stopped. To check against a standard target server, start that server (Docker Desktop is optional), copy `.env.example` to `.env`, configure `DATABASE_URL` and `JWT_SECRET`, run `npm.cmd run db:migrate`, and exercise the API and seed command. No browser automation or real application screenshot verification was available in this environment.

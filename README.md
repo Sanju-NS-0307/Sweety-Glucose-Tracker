@@ -18,29 +18,55 @@ A private blood glucose tracker built with React, Node.js, Express, and PostgreS
 - Node.js 20+ and npm.
 - A PostgreSQL 14+ server (local or hosted). Docker is optional.
 
-PostgreSQL was not installed and no server was listening on port 5432 when this project was audited. Docker CLI was present, but Docker Engine was not running. To use Docker Desktop locally, open **Docker Desktop** from the Windows Start menu, wait until it reports that the engine is running, then run `docker compose up -d postgres`. Docker is only a local convenience; the app uses the standard `DATABASE_URL` and works with any reachable PostgreSQL server.
+PostgreSQL was not installed and no server was listening on port 5432 when this project was audited. Docker Desktop is installed, but its service is stopped. To start the optional local database, open **Docker Desktop** from the Windows Start menu, wait until it reports that the engine is running, then run `docker compose up -d postgres`. Docker is only a local convenience; the app uses the standard `DATABASE_URL` and works with any reachable PostgreSQL server.
 
 ## Setup
 
-1. Copy `.env.example` to `.env` in the repository root. The example values are placeholders; replace `POSTGRES_PASSWORD` and make its password match in `DATABASE_URL` if you use the optional Compose service.
-2. Set `DATABASE_URL` to your PostgreSQL connection string.
-3. Generate a private signing key and set `JWT_SECRET` to its output. For example, in PowerShell: `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`.
-4. Install packages: `npm install`.
-5. Apply migrations: `npm run db:migrate`.
-6. Start the API and frontend: `npm run dev`.
-7. Open `http://localhost:5173` and register an account. The API listens on `http://localhost:4000`.
+Run these commands in **PowerShell** from the project folder:
+
+```powershell
+Set-Location 'C:\Users\SANJAY\Downloads\Sweety_glucose_tracker'
+Copy-Item .env.example .env
+notepad .env
+```
+
+In Notepad, set a private `JWT_SECRET`. For the optional Compose database, also replace `POSTGRES_PASSWORD` and use the same value in `DATABASE_URL`. For a separately installed or hosted PostgreSQL server, set `DATABASE_URL` to that server and leave Compose unused. Save `.env`, then run:
+
+```powershell
+npm.cmd install
+npm.cmd run db:migrate
+npm.cmd run dev
+```
+
+Keep the API and Vite processes running in that terminal. In a second PowerShell window, seed the local demonstration account and sample readings:
+
+```powershell
+Set-Location 'C:\Users\SANJAY\Downloads\Sweety_glucose_tracker'
+$env:SEED_NAME = 'Sweety Demo'
+$env:SEED_EMAIL = 'demo@sweety.local'
+$env:SEED_PASSWORD = 'SweetyDemo!2026'
+npm.cmd run db:seed
+Remove-Item Env:SEED_NAME, Env:SEED_EMAIL, Env:SEED_PASSWORD
+```
+
+**Local demonstration credentials only:** `demo@sweety.local` / `SweetyDemo!2026`. These are public sample credentials; do not reuse them outside a local demo. The seed creates an account if needed and adds synthetic readings into available slots for today without overwriting an existing password. Do not use synthetic readings as medical data.
+
+Open `http://localhost:5173`; the API listens on `http://localhost:4000`. The server loads `.env` from the repository root for all workspace commands.
+
+To start the optional Compose database after starting Docker Desktop:
+
+```powershell
+docker compose up -d postgres
+npm.cmd run db:migrate
+```
 
 `.env` is ignored by Git. `.env.example` contains placeholders only. In production, use HTTPS, a private random `JWT_SECRET`, a reachable PostgreSQL database, `NODE_ENV=production`, and an exact `CLIENT_ORIGIN`.
 
-## Seed sample data
-
-After migrations, set `SEED_NAME`, `SEED_EMAIL`, and `SEED_PASSWORD` in the process environment, then run `npm run db:seed`. The seed creates an account if needed and adds synthetic readings into any available slots for today. It does not overwrite an existing account password. Do not use synthetic sample readings as medical data.
-
 ## Test and build
 
-```sh
-npm test
-npm run build
+```powershell
+npm.cmd test
+npm.cmd run build
 ```
 
 Backend tests include API/domain checks with an isolated in-memory store and a PostgreSQL integration suite using PGlite, an embedded PostgreSQL 19 engine. The integration suite starts a temporary PostgreSQL wire-protocol server, runs the real migration runner, and exercises the `pg` repository, seed logic, database constraints, ownership filters, concurrent requests, and reports against the running database. This verifies PostgreSQL behavior without Docker or a separately installed server. PGlite serializes work through an embedded engine; it is not a substitute for deployment testing against the actual PostgreSQL service/version you will use.
@@ -86,6 +112,17 @@ REQUIREMENTS_AUDIT.md              Requirement-by-requirement audit
 
 ## Screenshots / recording
 
-For a submission capture, start PostgreSQL, run migrations, register a demo account, and add readings for all four slots. Open the dashboard at desktop width and capture the daily report, then capture Month to date and Previous month. Also capture the empty daily view before adding a reading and the registration form. On Windows, use **Snipping Tool** (`Win+Shift+S`) for screenshots or **Xbox Game Bar** (`Win+Alt+R`) for a short walkthrough. Use synthetic data and keep personal credentials out of the recording.
+No application screenshots are included. After starting the app and signing in with the local demo credentials, capture real application screens using Windows **Snipping Tool** (`Win+Shift+S`). Submission checklist:
+
+- [ ] Login page.
+- [ ] Dashboard showing seeded sample readings.
+- [ ] Add reading form.
+- [ ] Edit reading form with a saved value.
+- [ ] Daily report with individual readings and slots.
+- [ ] Month-to-date report.
+- [ ] Previous calendar month report.
+- [ ] (Optional) Validation error shown in the form.
+
+Use synthetic data and keep personal credentials out of the recording.
 
 Sweety is for tracking and does not provide medical advice. Use the interpretation and targets recommended by a qualified care team.
