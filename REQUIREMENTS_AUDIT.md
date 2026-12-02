@@ -1,7 +1,7 @@
 # Sweety assignment requirements audit
 
 **Project:** `Sweety – Blood Glucose Tracker (MERN + PostgreSQL)`  
-**Audit point:** Final verification on 2026-12-01
+**Audit point:** Final verification on 2026-12-02
 **Repository:** `dd0cde0` (`feat: build Sweety glucose tracker starter`), clean working tree
 
 The assignment details visible in the conversation require the behaviors below. The four slot names and report views are also reflected in the titled public assignment summary: [Morning fasting, After breakfast, After lunch, After dinner; daily, month-to-date, and previous-month reports](https://devpost.com/software/sweety-blood-glucose-tracker). This audit records the starter state; no PostgreSQL server was available at audit time, and no tests or build had been run.
@@ -58,13 +58,13 @@ The assignment details visible in the conversation require the behaviors below. 
 
 ## Current status after implementation
 
-The historical inventory and requirement table above record the starter commit and are retained as baseline history. Current statuses below reflect verification against the available assignment requirements and implementation. Tests run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and frontend Vitest `5.1.2`. The integration dependency is `@electric-sql/pglite` `0.6.1`; it runs actual PostgreSQL `19.0` compiled to WebAssembly, not a SQL emulator, behind a temporary PostgreSQL wire-protocol server. It runs the real migration runner and production `pg` repository. PGlite serializes embedded work and is not equivalent to testing a separately installed target server. No standard PostgreSQL instance was available, so standard-server compatibility remains unverified.
+The historical inventory and requirement table above record the starter commit and are retained as baseline history. Current statuses below reflect verification against the available assignment requirements and implementation. Tests previously run with Node.js `v26.13.0`, npm `11.16.0`, backend `node --test`, and frontend Vitest `5.1.2`; this project verification additionally ran against Docker PostgreSQL `17.12`. The embedded integration dependency is `@electric-sql/pglite` `0.6.1`; it runs actual PostgreSQL `19.0` compiled to WebAssembly, not a SQL emulator, behind a temporary PostgreSQL wire-protocol server. It runs the real migration runner and production `pg` repository. PGlite serializes embedded work and is not equivalent to testing a separately installed target server.
 
 | Requirement | Current status | Verification evidence / remaining limit |
 | --- | --- | --- |
 | React dashboard and Express API | PASS | Frontend production build passed; backend HTTP tests passed. |
-| PostgreSQL schema/migrations and persisted reads | PASS | The real migration runner and `pg` store ran against a temporary live PGlite PostgreSQL 19 engine; the test confirms schema version records, CRUD persistence, and legacy-row archiving. A separately installed/hosted PostgreSQL service is still unavailable. |
-| Standard PostgreSQL 14+ server compatibility | PARTIAL | Application uses the standard `pg` driver and migrations use PostgreSQL SQL/PLpgSQL features; relevant syntax is supported in PostgreSQL 14 documentation, but no PostgreSQL 14–17 server was available for migration and API smoke tests. PGlite 19 passing alone does not prove compatibility with those server releases. |
+| PostgreSQL schema/migrations and persisted reads | PASS | The actual migration runner completed against Docker PostgreSQL `17.12`; both migration records, schema constraints, and daily-limit trigger were verified in that server. Earlier PGlite 19 integration also passed. |
+| Standard PostgreSQL server compatibility | PASS | PostgreSQL `17.12` is a standard PostgreSQL server; migrations, seed, Express `pg` connection, and live API smoke checks all succeeded against it. Compatibility with other major versions was not tested. |
 | Registration with name, email, password; login/logout | PASS | API tests cover registration, duplicate email, login success/failure, and logout. |
 | bcrypt password hashing | PASS | Registration test checks bcrypt hash format and verifies the password against the stored hash. |
 | Secure authentication | PASS | API tests verify signed HttpOnly/SameSite cookies and unauthorized access responses. Auth uses a seven-day signed JWT cookie, password hashing, request-origin checks, rate limits, Helmet, and a required 32-byte minimum JWT secret. |
@@ -81,12 +81,30 @@ The historical inventory and requirement table above record the starter commit a
 | Friendly empty states | PASS | Frontend test loads the authenticated dashboard and verifies the empty daily report state and guidance. |
 | Seed script | PASS | PGlite integration test runs the shared seed logic against PostgreSQL, checks four sample slots, and confirms reruns do not overwrite the account password. The CLI wrapper also reads credentials only from environment variables. |
 | README, `.env.example`, migrations, tests, screenshot checklist | PASS | Windows PowerShell install/run/test/build and seed commands, public local-only demo credentials, Docker optional setup, and real screenshot checklist are documented. `.env` is ignored and no secrets are tracked. |
-| Docker Compose and environment template | PASS | `docker compose --env-file .env.example config --quiet` succeeded. It defines optional PostgreSQL 17 Alpine; the template values are placeholders and `.env` is not tracked. Docker engine itself is stopped. |
+| Docker Compose and environment template | PASS | `docker compose --env-file .env config --quiet` succeeded. It defines PostgreSQL 17 Alpine; `.env` uses newly generated local-only values and is ignored/untracked. The `desktop-linux` Engine is running. |
 | Backend tests and frontend tests | PASS | 18 backend tests, including PostgreSQL integration, and 10 frontend tests passed. |
 | Production build | PASS | `npm run build` completed successfully. |
 | Dependency vulnerability audit | PARTIAL | A previous audit result reported zero vulnerabilities; the current `npm.cmd audit` could not reach the npm advisory endpoint in this environment, so that result could not be freshly verified. |
-| Live API/database smoke test and applied constraints | PASS | Supertest exercised the API with both memory and real `pg` clients connected to the temporary PGlite PostgreSQL engine; migrations and constraints ran. A target deployment server smoke test remains outstanding. |
-| Real browser flow, console, and live backend logs | PARTIAL | Chrome and Edge executables are installed, but the agent-browser automation CLI and a connected browser session are unavailable. The component tests use jsdom and are not browser verification. No real browser screenshots or console capture were produced. |
-| PostgreSQL availability | FAIL | No `psql`, `postgres`, or `pg_ctl`; no PostgreSQL Windows service or listener on port 5432. Docker Desktop is installed, but its service is stopped. |
+| Live API/database smoke test and applied constraints | PASS | The Express process connected to Docker PostgreSQL `17.12`; 20 live HTTP smoke assertions passed for health, auth, CRUD, validation, duplicate slots, the four-per-day cap, ownership isolation, daily/month-to-date/previous-month reports, empty report, and logout. Database inspection confirmed both migrations, unique constraint, trigger, and four seeded demo rows. |
+| Real browser flow, console, and screenshots | PARTIAL | Chrome is installed, but no browser automation CLI or connected browser control is available. Component tests use jsdom and are not browser verification. No real browser screenshots or console capture were produced; Vite is running at `http://localhost:5173` for manual capture. |
+| PostgreSQL availability | PASS | Docker Engine `28.3.2` on `desktop-linux` runs the Compose PostgreSQL `17.12` container healthy and listening on host port `5432`. |
 
-The remaining environment gap is a separately installed/hosted PostgreSQL service: the host has no `psql`, `postgres`, or `pg_ctl`, no PostgreSQL Windows service, and no listener on port 5432. Docker Desktop and its CLI are present, but the Docker service/engine is stopped. To check against a standard target server, start that server (Docker Desktop is optional), copy `.env.example` to `.env`, configure `DATABASE_URL` and `JWT_SECRET`, run `npm.cmd run db:migrate`, and exercise the API and seed command. Chrome and Edge are installed, but no browser automation interface was available; therefore no real UI walkthrough, browser-console inspection, or screenshots were produced.
+The remaining submission work is to capture genuine screenshots manually because browser automation is unavailable. The Compose database, Express API, and Vite frontend are currently running locally; `.env` is ignored and was not committed. Other PostgreSQL major versions and production deployment are outside this verification run.
+
+## Live PostgreSQL verification record (2026-12-02)
+
+Commands executed from the project root:
+
+```powershell
+docker --context desktop-linux version
+Get-NetTCPConnection -LocalPort 5432 -State Listen -ErrorAction SilentlyContinue
+docker --context desktop-linux compose --env-file .env config --quiet
+docker --context desktop-linux compose --env-file .env up -d postgres
+npm.cmd run db:migrate
+$env:SEED_NAME='Sweety Demo'; $env:SEED_EMAIL='demo@sweety.local'; $env:SEED_PASSWORD='SweetyDemo!2026'; npm.cmd run db:seed
+npm.cmd start
+```
+
+The `.env` file was created from `.env.example` with fresh values generated using Node `crypto.randomBytes`; values were not printed. Before Compose startup, port 5432 had no listener. Compose then started only `postgres`. `docker inspect` reported `running healthy`; PostgreSQL reported version `17.12`. Migrations printed `Database migrations are up to date.`; the seed printed `Seed account ready: demo@sweety.local. Sample readings are synthetic.` Database inspection found both migration records, the `(user_id, reading_date, slot)` unique constraint, the daily-limit trigger, and four demo readings.
+
+`npm.cmd start` served Express on port 4000. A PowerShell here-string piped to `node --input-type=module` ran 20 live HTTP assertions against that server and PostgreSQL; all 20 passed. Coverage: health/database connection, unauthenticated rejection, seeded-account login, registration/login/logout, all five backend validation rules, reading get/edit/delete, duplicate slot, daily cap, all three report calculations including prior-month boundary and an empty day, and isolation of list/read/edit/delete across two users. Temporary smoke-test accounts were deleted afterward. Vite was started with `npm.cmd run dev:client` and served the frontend and `/api/health` proxy on port 5173. Browser interactions and screenshots were not automated.

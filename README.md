@@ -18,7 +18,7 @@ A private blood glucose tracker built with React, Node.js, Express, and PostgreS
 - Node.js 20+ and npm.
 - A PostgreSQL 14+ server (local or hosted). Docker is optional.
 
-PostgreSQL was not installed and no server was listening on port 5432 when this project was audited. Docker Desktop is installed, but its service is stopped. To start the optional local database, open **Docker Desktop** from the Windows Start menu, wait until it reports that the engine is running, then run `docker compose up -d postgres`. Docker is only a local convenience; the app uses the standard `DATABASE_URL` and works with any reachable PostgreSQL server.
+The local project was verified with Docker PostgreSQL 17.12. To start the optional local database on another machine, open **Docker Desktop** from the Windows Start menu, wait until it reports that the engine is running, then run `docker compose up -d postgres`. Docker is only a local convenience; the app uses the standard `DATABASE_URL` and connects through the `pg` driver.
 
 ## Setup
 
