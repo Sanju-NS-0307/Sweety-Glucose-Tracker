@@ -1,5 +1,5 @@
 export const PERMITTED_SLOTS = Object.freeze([
-  'Morning fasting', 'After breakfast', 'After lunch', 'After dinner',
+  'Morning (fasting)', 'After breakfast', 'After lunch', 'After dinner',
 ]);
 
 export function validateReading({ value, date, slot, readings = [], editingId = null, today }) {

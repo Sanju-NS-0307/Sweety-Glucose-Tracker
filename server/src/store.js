@@ -41,7 +41,7 @@ export class PostgresStore {
     const result = await this.pool.query(
       `SELECT id, reading_date::text AS date, slot, glucose_value AS value, created_at AS "createdAt"
        FROM glucose_readings WHERE ${filters.join(' AND ')}
-       ORDER BY reading_date DESC, array_position(ARRAY['Morning fasting','After breakfast','After lunch','After dinner'], slot)`,
+       ORDER BY reading_date DESC, array_position(ARRAY['Morning (fasting)','After breakfast','After lunch','After dinner'], slot)`,
       values,
     );
     return result.rows.map(mapReading);

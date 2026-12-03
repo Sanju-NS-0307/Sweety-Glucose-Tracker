@@ -12,7 +12,7 @@ import { PostgresStore } from '../src/store.js';
 import { seedData } from '../src/seed-data.js';
 import bcrypt from 'bcryptjs';
 
-const slots = ['Morning fasting', 'After breakfast', 'After lunch', 'After dinner'];
+const slots = ['Morning (fasting)', 'After breakfast', 'After lunch', 'After dinner'];
 
 async function freePort() {
   const probe = createServer();
@@ -38,7 +38,7 @@ test('PostgreSQL migrations, constraints, CRUD, ownership, concurrent limits, an
     await runMigrations(pool);
     await runMigrations(pool);
     const migrations = await pool.query('SELECT name FROM schema_migrations ORDER BY name');
-    assert.deepEqual(migrations.rows.map((row) => row.name), ['001_create_glucose_readings.sql', '002_users_and_daily_slots.sql']);
+    assert.deepEqual(migrations.rows.map((row) => row.name), ['001_create_glucose_readings.sql', '002_users_and_daily_slots.sql', '003_rename_morning_fasting_slot.sql']);
     const archived = await pool.query('SELECT glucose_mg_dl FROM legacy_glucose_readings');
     assert.equal(archived.rows[0].glucose_mg_dl, 101, 'migration retains old unauthenticated rows in an archive');
 
@@ -118,6 +118,70 @@ test('PostgreSQL migrations, constraints, CRUD, ownership, concurrent limits, an
   } finally {
     await pool.end();
     await socketServer.stop();
+    await database.close();
+  }
+});
+
+test('forward migration renames stored morning slot values without losing readings or users', async () => {
+  const database = await PGlite.create();
+  try {
+    await database.exec(`
+      CREATE TABLE app_users (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        email VARCHAR(254) NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE glucose_readings (
+        id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        user_id BIGINT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+        reading_date DATE NOT NULL,
+        slot TEXT NOT NULL CHECK (slot IN ('Morning fasting', 'After breakfast', 'After lunch', 'After dinner')),
+        glucose_value SMALLINT NOT NULL CHECK (glucose_value BETWEEN 40 AND 600),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT glucose_readings_user_date_slot_unique UNIQUE (user_id, reading_date, slot)
+      );
+      INSERT INTO app_users(name,email,password_hash) VALUES
+        ('First', 'first@migration.test', 'hash-first'),
+        ('Second', 'second@migration.test', 'hash-second');
+      INSERT INTO glucose_readings(user_id,reading_date,slot,glucose_value) VALUES
+        (1, '2026-11-30', 'Morning fasting', 95),
+        (1, '2026-11-30', 'After lunch', 143),
+        (2, '2026-12-01', 'Morning fasting', 108);
+    `);
+
+    const migration = await readFile(new URL('../db/migrations/003_rename_morning_fasting_slot.sql', import.meta.url), 'utf8');
+    await database.exec(migration);
+
+    const counts = await database.query(`
+      SELECT (SELECT count(*)::int FROM app_users) AS users,
+             (SELECT count(*)::int FROM glucose_readings) AS readings,
+             (SELECT count(*)::int FROM glucose_readings WHERE slot='Morning fasting') AS old_slots,
+             (SELECT count(*)::int FROM glucose_readings WHERE slot='Morning (fasting)') AS morning_slots
+    `);
+    assert.deepEqual(counts.rows[0], { users: 2, readings: 3, old_slots: 0, morning_slots: 2 });
+
+    const readings = await database.query('SELECT user_id,reading_date::text AS date,slot,glucose_value FROM glucose_readings ORDER BY user_id,reading_date,slot');
+    assert.deepEqual(readings.rows, [
+      { user_id: 1, date: '2026-11-30', slot: 'After lunch', glucose_value: 143 },
+      { user_id: 1, date: '2026-11-30', slot: 'Morning (fasting)', glucose_value: 95 },
+      { user_id: 2, date: '2026-12-01', slot: 'Morning (fasting)', glucose_value: 108 },
+    ]);
+
+    await database.query(
+      'INSERT INTO glucose_readings(user_id,reading_date,slot,glucose_value) VALUES($1,$2,$3,$4)',
+      [1, '2026-12-02', 'Morning (fasting)', 111],
+    );
+    await assert.rejects(
+      database.query('INSERT INTO glucose_readings(user_id,reading_date,slot,glucose_value) VALUES($1,$2,$3,$4)', [1, '2026-11-30', 'Morning fasting', 96]),
+      (error) => error.code === '23514' && error.constraint === 'glucose_readings_slot_check',
+    );
+    await assert.rejects(
+      database.query('INSERT INTO glucose_readings(user_id,reading_date,slot,glucose_value) VALUES($1,$2,$3,$4)', [1, '2026-11-30', 'Morning (fasting)', 96]),
+      (error) => error.code === '23505' && error.constraint === 'glucose_readings_user_date_slot_unique',
+    );
+  } finally {
     await database.close();
   }
 });

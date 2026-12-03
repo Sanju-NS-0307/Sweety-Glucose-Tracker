@@ -1,4 +1,4 @@
-const slots = ['Morning fasting', 'After breakfast', 'After lunch', 'After dinner'];
+const slots = ['Morning (fasting)', 'After breakfast', 'After lunch', 'After dinner'];
 
 export class MemoryStore {
   users = new Map();

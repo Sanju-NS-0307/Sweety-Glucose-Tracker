@@ -6,7 +6,7 @@ A private blood glucose tracker built with React, Node.js, Express, and PostgreS
 
 - Account registration and login with bcrypt password hashing and a signed, HttpOnly session cookie.
 - User-scoped reading access enforced on every API query.
-- Four daily slots: Morning fasting, After breakfast, After lunch, After dinner.
+- Four daily slots: Morning (fasting), After breakfast, After lunch, After dinner.
 - Reading create, list, get-one, edit, and delete operations.
 - Client and server validation with the assignment’s required messages.
 - Database uniqueness for `(user_id, reading_date, slot)` and a user-row-locking trigger for the four-per-day cap.
@@ -37,6 +37,8 @@ npm.cmd install
 npm.cmd run db:migrate
 npm.cmd run dev
 ```
+
+For databases from earlier project iterations, migration 003 renames stored `Morning fasting` slot values to `Morning (fasting)` without deleting readings or accounts.
 
 Keep the API and Vite processes running in that terminal. In a second PowerShell window, seed the local demonstration account and sample readings:
 

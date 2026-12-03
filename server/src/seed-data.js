@@ -21,7 +21,7 @@ export async function seedData(store, {
   }
   const existing = await store.listReadings(user.id, { date: today });
   for (const item of [
-    { slot: 'Morning fasting', value: 102 },
+    { slot: 'Morning (fasting)', value: 102 },
     { slot: 'After breakfast', value: 138 },
     { slot: 'After lunch', value: 126 },
     { slot: 'After dinner', value: 145 },

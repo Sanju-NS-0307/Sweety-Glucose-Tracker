@@ -23,10 +23,11 @@ describe('reading entry UI', () => {
   });
 
   it('prefills a reading in edit mode and preserves the existing row in daily limit validation', () => {
-    const reading = { id: '1', date: '2020-01-01', slot: 'Morning fasting', value: 95 };
+    const reading = { id: '1', date: '2020-01-01', slot: 'Morning (fasting)', value: 95 };
     render(<ReadingDialog reading={reading} readings={[reading, { id: '2', date: reading.date, slot: 'After breakfast' }, { id: '3', date: reading.date, slot: 'After lunch' }, { id: '4', date: reading.date, slot: 'After dinner' }]} onClose={vi.fn()} onSave={vi.fn()} />);
     expect(screen.getByLabelText(/Blood glucose/)).toHaveValue(95);
     expect(screen.getByLabelText('Reading date')).toHaveValue('2020-01-01');
+    expect(screen.getByLabelText('Time slot')).toHaveValue('Morning (fasting)');
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
   });
 

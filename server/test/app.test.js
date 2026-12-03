@@ -92,14 +92,14 @@ test('users cannot list, read, edit, or delete another user’s readings', async
 test('complete reading CRUD persists date, slot, and value', async () => {
   const agent = makeAgent();
   await register(agent);
-  const created = await reading(agent, 'Morning fasting', '2025-12-31', 90);
+  const created = await reading(agent, 'Morning (fasting)', '2025-12-31', 90);
   assert.equal(created.status, 201);
   const id = created.body.reading.id;
-  assert.deepEqual(((readingValue) => ({ date: readingValue.date, slot: readingValue.slot, value: readingValue.value }))(created.body.reading), { date: '2025-12-31', slot: 'Morning fasting', value: 90 });
+  assert.deepEqual(((readingValue) => ({ date: readingValue.date, slot: readingValue.slot, value: readingValue.value }))(created.body.reading), { date: '2025-12-31', slot: 'Morning (fasting)', value: 90 });
   assert.equal((await agent.get(`/api/readings/${id}`)).status, 200);
   const list = await agent.get('/api/readings');
   assert.equal(list.body.readings.length, 1);
-  const edited = await agent.put(`/api/readings/${id}`).send({ date: '2025-12-31', slot: 'Morning fasting', value: 115 });
+  const edited = await agent.put(`/api/readings/${id}`).send({ date: '2025-12-31', slot: 'Morning (fasting)', value: 115 });
   assert.equal(edited.status, 200);
   assert.equal(edited.body.reading.value, 115);
   assert.equal((await agent.delete(`/api/readings/${id}`)).status, 204);
@@ -108,7 +108,7 @@ test('complete reading CRUD persists date, slot, and value', async () => {
 
 test('missing glucose value returns the exact required message', async () => {
   const agent = makeAgent(); await register(agent);
-  const result = await agent.post('/api/readings').send({ date: '2025-12-31', slot: 'Morning fasting' });
+  const result = await agent.post('/api/readings').send({ date: '2025-12-31', slot: 'Morning (fasting)' });
   assert.equal(result.status, 400);
   assert.equal(result.body.error, 'Please enter a glucose value.');
 });
@@ -116,18 +116,18 @@ test('missing glucose value returns the exact required message', async () => {
 test('glucose values outside 40–600 return the exact required message', async () => {
   const agent = makeAgent(); await register(agent);
   for (const value of [39, 601, 40.5]) {
-    const result = await reading(agent, 'Morning fasting', '2025-12-31', value);
+    const result = await reading(agent, 'Morning (fasting)', '2025-12-31', value);
     assert.equal(result.body.error, 'Value must be between 40 and 600 mg/dl.');
   }
-  assert.equal((await reading(agent, 'Morning fasting', '2025-12-31', 40)).status, 201);
+  assert.equal((await reading(agent, 'Morning (fasting)', '2025-12-31', 40)).status, 201);
   assert.equal((await reading(agent, 'After breakfast', '2025-12-31', 600)).status, 201);
 });
 
 test('future reading dates return the exact required message and invalid calendar dates are rejected', async () => {
   const agent = makeAgent(); await register(agent);
-  const result = await reading(agent, 'Morning fasting', '2026-01-02');
+  const result = await reading(agent, 'Morning (fasting)', '2026-01-02');
   assert.equal(result.body.error, 'Date cannot be in the future.');
-  assert.equal((await reading(agent, 'Morning fasting', '2025-02-30')).body.error, 'Please enter a valid date.');
+  assert.equal((await reading(agent, 'Morning (fasting)', '2025-02-30')).body.error, 'Please enter a valid date.');
 });
 
 test('a duplicate slot is rejected with the exact required message', async () => {
@@ -136,11 +136,16 @@ test('a duplicate slot is rejected with the exact required message', async () =>
   const duplicate = await reading(agent, 'After lunch');
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.body.error, 'You already have an After lunch reading for this date.');
+
+  await reading(agent, 'Morning (fasting)');
+  const duplicateMorning = await reading(agent, 'Morning (fasting)');
+  assert.equal(duplicateMorning.status, 409);
+  assert.equal(duplicateMorning.body.error, 'You already have a Morning (fasting) reading for this date.');
 });
 
 test('the four-reading daily cap is safe for concurrent requests', async () => {
   const agent = makeAgent(); await register(agent);
-  const slots = ['Morning fasting', 'After breakfast', 'After lunch', 'After dinner', 'Morning fasting', 'After breakfast'];
+  const slots = ['Morning (fasting)', 'After breakfast', 'After lunch', 'After dinner', 'Morning (fasting)', 'After breakfast'];
   const outcomes = await Promise.all(slots.map((slot) => reading(agent, slot)));
   assert.equal(outcomes.filter((result) => result.status === 201).length, 4);
   assert.equal(outcomes.filter((result) => result.body.error === 'You can add only 4 readings per day.').length, 2);
@@ -150,7 +155,7 @@ test('the four-reading daily cap is safe for concurrent requests', async () => {
 test('editing a reading does not count that reading against the daily limit', async () => {
   const agent = makeAgent(); await register(agent);
   const created = [];
-  for (const slot of ['Morning fasting', 'After breakfast', 'After lunch', 'After dinner']) {
+  for (const slot of ['Morning (fasting)', 'After breakfast', 'After lunch', 'After dinner']) {
     created.push((await reading(agent, slot)).body.reading);
   }
   const update = await agent.put(`/api/readings/${created[0].id}`).send({ date: created[0].date, slot: created[0].slot, value: 123 });
@@ -162,9 +167,9 @@ test('editing a reading does not count that reading against the daily limit', as
 test('daily, month-to-date, and previous-month reports calculate stats and slot listings', async () => {
   const agent = makeAgent(); await register(agent);
   for (const [slot, date, value] of [
-    ['Morning fasting', '2025-12-31', 40], ['After breakfast', '2025-12-31', 100],
+    ['Morning (fasting)', '2025-12-31', 40], ['After breakfast', '2025-12-31', 100],
     ['After lunch', '2025-12-31', 160], ['After dinner', '2025-12-31', 600],
-    ['Morning fasting', '2026-01-01', 200],
+    ['Morning (fasting)', '2026-01-01', 200],
   ]) assert.equal((await reading(agent, slot, date, value)).status, 201);
   const daily = await agent.get('/api/reports/daily?date=2025-12-31');
   assert.deepEqual([daily.body.highest, daily.body.lowest, daily.body.average, daily.body.count], [600, 40, 225, 4]);
@@ -202,5 +207,5 @@ test('migration declares user/date/slot uniqueness, value range, and a database-
 
 test('server validation uses every required copy string and exact four-slot allowlist', () => {
   assert.deepEqual(validateReadingInput({ value: 100, date: '2025-12-31', slot: 'Dinner' }, { today: FIXED_TODAY }), { error: 'Please select a valid time slot.' });
-  assert.deepEqual(validateReadingInput({ value: '', date: '2025-12-31', slot: 'Morning fasting' }, { today: FIXED_TODAY }), { error: 'Please enter a glucose value.' });
+  assert.deepEqual(validateReadingInput({ value: '', date: '2025-12-31', slot: 'Morning (fasting)' }, { today: FIXED_TODAY }), { error: 'Please enter a glucose value.' });
 });
